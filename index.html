@@ -28,6 +28,12 @@ h1 b{color:#c4ff00;display:block}
 p{margin:0;max-width:46ch}
 #g{display:none;border:3px solid #fff;background:#c4ff00;color:#0d1250;font:italic 900 34px/1 K,system-ui,sans-serif;padding:18px 54px;transform:skewX(-10deg);cursor:pointer}
 #g:active{background:#fff}
+#n{display:none}label{display:grid;gap:6px;justify-items:center;font:italic 900 20px/1 K,system-ui,sans-serif;color:#c4ff00}
+input{width:min(320px,70vw);border:0;border-radius:10px;padding:12px 16px;font:600 22px/1.2 system-ui,sans-serif;color:#0d1250;background:#fff;text-align:center;-webkit-user-select:text;user-select:text}
+#q{position:fixed;inset:0;display:none;place-content:start center;justify-items:center;gap:14px;padding-top:7vh;background:rgba(13,18,80,.92);z-index:6}
+#q button{border:3px solid #fff;background:#c4ff00;color:#0d1250;font:italic 900 24px/1 K,system-ui,sans-serif;padding:14px 40px}
+#l{align-content:safe center;overflow:auto}
+@media (max-height:460px){#l{gap:9px}h1{font-size:min(8vw,13vh)}.tel #h{font-size:14px;line-height:1.35}#g{padding:13px 48px;font-size:28px}}
 #r{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;background:#0d1250;text-align:center;padding:24px;font:italic 900 28px/1.2 K,system-ui,sans-serif;z-index:5}
 #r i{width:64px;height:112px;border:6px solid #c4ff00;border-radius:12px;animation:o 2.4s ease-in-out infinite}
 @keyframes o{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -37,14 +43,17 @@ p{margin:0;max-width:46ch}
 </head>
 <body>
 <canvas id="canvas" tabindex="0">Ta przeglądarka nie obsługuje elementu canvas.</canvas>
-<div id="l"><h1>HOP NA <b>PAKĘ!</b></h1><div id="p"><i></i></div><p id="s">Wczytuję grę: 0%</p><button id="g">GRAJ</button><p id="h"></p></div>
+<div id="l"><h1>HOP NA <b>PAKĘ!</b></h1><div id="p"><i></i></div><p id="s">Wczytuję grę: 0%</p><label id="n">Twój nick<input maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="np. Bartek"></label><button id="g">GRAJ</button><p id="h"></p></div>
+<div id="q"><label>Nick<input autocomplete="off" spellcheck="false"></label><button>GOTOWE</button></div>
 <div id="r"><i></i>Obróć telefon poziomo</div>
 <script>
 // Most miedzy strona a gra: rodzaj urzadzenia, przechyl telefonu, udostepnianie.
 window.hop=(()=>{
   const ua=navigator.userAgent,ipad=/Mac/.test(ua)&&navigator.maxTouchPoints>1;
   const h={mobile:/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||ipad||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches),
-    steer:0,sensor:false,pad:0};
+    steer:0,sensor:false,pad:0,nick:''};
+  try{h.nick=localStorage.getItem('hop_nick')||''}catch(e){}
+  if(h.mobile&&devicePixelRatio>1.6)Object.defineProperty(window,'devicePixelRatio',{get:()=>1.6});   // 3x gestszy ekran to 3x wiecej pracy bez widocznej roznicy
   const R=Math.PI/180,ang=()=>screen.orientation?screen.orientation.angle:(window.orientation||0);
   function tilt(e){
     if(e.beta===null||e.gamma===null)return;
@@ -65,6 +74,14 @@ window.hop=(()=>{
     if(navigator.share)navigator.share(d).catch(()=>{});
     else if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>alert('Link skopiowany'),()=>prompt('Skopiuj link',u));
     else prompt('Skopiuj link',u);
+  };
+  h.ask=(title,now,max,cb)=>{
+    const d=document.getElementById('q'),i=d.querySelector('input'),b=d.querySelector('button');
+    d.querySelector('label').firstChild.textContent=title;i.maxLength=max;i.value=now;d.style.display='grid';i.focus();i.select();
+    const done=ok=>{d.style.display='none';i.blur();b.onclick=d.onclick=i.onkeydown=null;scrollTo(0,0);document.getElementById('canvas').focus();
+      if(ok){if(/nick/i.test(title)){h.nick=i.value.trim();try{localStorage.setItem('hop_nick',h.nick)}catch(e){}}cb(i.value)}};
+    b.onclick=e=>{e.stopPropagation();done(true)};d.onclick=e=>{if(e.target===d)done(false)};
+    i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};
   };
   const m=()=>{const p=document.createElement('div');p.style.cssText='position:fixed;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';document.body.append(p);const c=getComputedStyle(p);h.pad=Math.max(parseFloat(c.paddingLeft)||0,parseFloat(c.paddingRight)||0)/innerWidth;p.remove()};
   addEventListener('resize',m);addEventListener('load',m);
@@ -88,13 +105,13 @@ window.hop=(()=>{
 <script src="index.js"></script>
 <script>
 {
-const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23139277,$=i=>document.getElementById(i);
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=28707930,$=i=>document.getElementById(i);
 const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
 const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
 $('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
 // Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
 const load=async(k,f)=>{
-  const x=await real(f+'?v=a5c53eefac');if(!x.ok)throw new Error(f+' '+x.status);
+  const x=await real(f+'?v=51a9c59711');if(!x.ok)throw new Error(f+' '+x.status);
   const rd=x.body.getReader();
   const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
   // czesc serwerow sama rozpakowuje .gz
@@ -107,7 +124,9 @@ window.fetch=async(r,o)=>{
   if(!files[u])return real(r,o);
   const b=ready[u];return new Response(b,{status:200,headers:{'Content-Type':u.endsWith('wasm')?'application/wasm':'application/octet-stream','Content-Length':String(b.size)}});
 };
-const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 16262332, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
+const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 22079452, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
+const wake=()=>{try{navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}};
+document.addEventListener('pointerdown',wake,{once:true});document.addEventListener('visibilitychange',()=>document.hidden||wake());
 (async()=>{
   const miss=Engine.getMissingFeatures({threads:false});
   if(miss.length)return fail('brakuje: '+miss.join(', '));
@@ -115,13 +134,13 @@ const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSi
   await Promise.all(Object.entries(files).map(([k,f])=>load(k,f)));
   bar.style.width='100%';
   if(!hop.mobile){st.textContent='Uruchamiam…';return run()}
-  st.style.display='none';$('g').style.display='block';
+  st.style.display='none';document.getElementById('p').style.display='none';$('g').style.display='block';$('n').style.display='grid';const nk=$('n').querySelector('input');nk.value=hop.nick;
   $('g').onclick=async()=>{
+    hop.nick=nk.value.trim();try{localStorage.setItem('hop_nick',hop.nick)}catch(e){}nk.blur();$('n').style.display='none';
     $('g').style.display='none';st.style.display='';st.textContent='Uruchamiam…';
     const s=hop.sensors();      // zgoda na czujniki musi wyjsc prosto z klikniecia (iPhone)
     try{const d=document.documentElement;await (d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):0);await screen.orientation.lock('landscape')}catch(e){}
     await s;run();
-    try{const w=()=>navigator.wakeLock.request('screen').catch(()=>{});w();document.addEventListener('visibilitychange',()=>document.hidden||w())}catch(e){}
   };
 })().catch(fail);
 }
