@@ -34,18 +34,13 @@ input{width:min(320px,70vw);border:0;border-radius:10px;padding:12px 16px;font:6
 #q button{border:3px solid #fff;background:#c4ff00;color:#0d1250;font:italic 900 24px/1 K,system-ui,sans-serif;padding:14px 40px}
 #l{align-content:safe center;overflow:auto}
 @media (max-height:460px){#l{gap:9px}h1{font-size:min(8vw,13vh)}.tel #h{font-size:14px;line-height:1.35}#g{padding:13px 48px;font-size:28px}}
-#r{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;background:#0d1250;text-align:center;padding:24px;font:italic 900 28px/1.2 K,system-ui,sans-serif;z-index:5}
-#r i{width:64px;height:112px;border:6px solid #c4ff00;border-radius:12px;animation:o 2.4s ease-in-out infinite}
-@keyframes o{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (prefers-reduced-motion:reduce){#r i{animation:none;transform:rotate(-90deg)}}
-@media (orientation:portrait){.tel #r{display:grid}}
+.lock{display:none;color:#c4ff00}.tel .lock{display:block}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0">Ta przeglądarka nie obsługuje elementu canvas.</canvas>
-<div id="l"><h1>HOP NA <b>PAKĘ!</b></h1><div id="p"><i></i></div><p id="s">Wczytuję grę: 0%</p><label id="n">Twój nick<input maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="np. Bartek"></label><button id="g">GRAJ</button><p id="h"></p></div>
+<div id="l"><h1>HOP NA <b>PAKĘ!</b></h1><div id="p"><i></i></div><p id="s">Wczytuję grę: 0%</p><label id="n">Twój nick<input maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="np. Bartek"></label><button id="g">GRAJ</button><p id="h"></p><p class="lock">Włącz w telefonie blokadę obracania ekranu i trzymaj go poziomo. Gra sama ustawi obraz.</p></div>
 <div id="q"><label>Nick<input autocomplete="off" spellcheck="false"></label><button>GOTOWE</button></div>
-<div id="r"><i></i>Obróć telefon poziomo</div>
 <script>
 // Most miedzy strona a gra: rodzaj urzadzenia, przechyl telefonu, udostepnianie.
 window.hop=(()=>{
@@ -53,15 +48,32 @@ window.hop=(()=>{
   const h={mobile:/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||ipad||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches),
     steer:0,sensor:false,pad:0,nick:''};
   try{h.nick=localStorage.getItem('hop_nick')||''}catch(e){}
-  if(h.mobile&&devicePixelRatio>1.6)Object.defineProperty(window,'devicePixelRatio',{get:()=>1.6});   // 3x gestszy ekran to 3x wiecej pracy bez widocznej roznicy
-  const R=Math.PI/180,ang=()=>screen.orientation?screen.orientation.angle:(window.orientation||0);
+  // Ostrosc: ok. 860 pikseli wysokosci obrazu, wiecej telefon nie pokaze, a mniej widac jako pikseloze.
+  const dpr=window.devicePixelRatio||1;h.q=1;
+  if(h.mobile)Object.defineProperty(window,'devicePixelRatio',{get:()=>Math.min(dpr,860*h.q/Math.min(innerWidth,innerHeight))});
+  const R=Math.PI/180,ang=()=>(((window.orientation!==undefined?window.orientation:(screen.orientation?screen.orientation.angle:0))%360)+360)%360;
+  // Obraz stoi wzgledem telefonu, nie wzgledem systemu: strona i tak moze byc pionowa (blokada obrotu) albo sie obrocic w trakcie skretu.
+  // side: 1 = gora telefonu w lewo, -1 = w prawo
+  h.side=ang()===270?-1:1;let rot=0;
+  h.vw=()=>h.mobile&&rot%180?innerHeight:innerWidth;h.vh=()=>h.mobile&&rot%180?innerWidth:innerHeight;
+  h.map=(x,y)=>rot===90?[y,innerWidth-x]:rot===270?[innerHeight-y,x]:rot===180?[innerWidth-x,innerHeight-y]:[x,y];
+  h.lay=()=>{
+    if(!h.mobile)return;
+    rot=((h.side>0?90:270)-ang()+360)%360;
+    // gdy telefon nie podaje kata, a okno juz jest poziome, nic nie obracaj
+    if(innerWidth>innerHeight&&rot%180)rot=0;if(innerWidth<=innerHeight&&rot%180===0)rot=h.side>0?90:270;
+    const c=document.getElementById('canvas');if(!c)return;
+    c.style.transformOrigin='0 0';c.style.right=c.style.bottom='auto';
+    c.style.transform=rot===90?`translate(${innerWidth}px,0) rotate(90deg)`:rot===270?`translate(0,${innerHeight}px) rotate(-90deg)`:rot===180?`translate(${innerWidth}px,${innerHeight}px) rotate(180deg)`:'none';
+  };
+  for(const e of ['resize','orientationchange','load'])addEventListener(e,()=>{h.lay();setTimeout(h.lay,120);setTimeout(h.lay,450)});
+  let flip=0;
   function tilt(e){
     if(e.beta===null||e.gamma===null)return;
-    const b=e.beta*R,g=e.gamma*R;
-    // kierunek "w dol" w osiach telefonu, potem jego skladowa wzdluz prawej strony ekranu
-    const x=Math.cos(b)*Math.sin(g),y=-Math.sin(b);
-    const a=((ang()%360)+360)%360,v=a===90?-y:a===270?y:a===180?-x:x;
-    const s=Math.asin(Math.max(-1,Math.min(1,v)));
+    const b=e.beta*R,g=e.gamma*R,down=Math.cos(b)*Math.sin(g);   // ktory dlugi bok telefonu jest na dole
+    const want=down<-.55?1:down>.55?-1:h.side;
+    if(want!==h.side){if(++flip>12){h.side=want;flip=0;h.lay()}}else flip=0;
+    const s=Math.asin(Math.max(-1,Math.min(1,Math.sin(b)*h.side)));
     h.steer=h.sensor?h.steer+(s-h.steer)*.5:s;h.sensor=true;
   }
   h.sensors=async()=>{
@@ -69,6 +81,7 @@ window.hop=(()=>{
       if(typeof D.requestPermission==='function'&&await D.requestPermission()!=='granted')return;
       addEventListener('deviceorientation',tilt)}catch(e){}
   };
+  h.done=false;h.ready=()=>{h.done=true};
   h.share=u=>{
     const d={title:'Hop na Pakę!',text:'Wbijaj do mojego pokoju w Hop na Pakę!',url:u};
     if(navigator.share)navigator.share(d).catch(()=>{});
@@ -83,7 +96,7 @@ window.hop=(()=>{
     b.onclick=e=>{e.stopPropagation();done(true)};d.onclick=e=>{if(e.target===d)done(false)};
     i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};
   };
-  const m=()=>{const p=document.createElement('div');p.style.cssText='position:fixed;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';document.body.append(p);const c=getComputedStyle(p);h.pad=Math.max(parseFloat(c.paddingLeft)||0,parseFloat(c.paddingRight)||0)/innerWidth;p.remove()};
+  const m=()=>{const p=document.createElement('div');p.style.cssText='position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.append(p);const c=getComputedStyle(p);h.pad=Math.max(...['Left','Right','Top','Bottom'].map(k=>parseFloat(c['padding'+k])||0))/h.vw();p.remove()};
   addEventListener('resize',m);addEventListener('load',m);
   if(h.mobile)document.documentElement.classList.add('tel');
   return h})();
@@ -102,16 +115,16 @@ window.hop=(()=>{
   document.addEventListener('visibilitychange',sync);sync();
 })();
 </script>
-<script src="index.js"></script>
+<script src="index.js?v=d524b1b04c"></script>
 <script>
 {
-const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=28707930,$=i=>document.getElementById(i);
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=28711153,$=i=>document.getElementById(i);
 const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
 const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
 $('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
 // Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
 const load=async(k,f)=>{
-  const x=await real(f+'?v=51a9c59711');if(!x.ok)throw new Error(f+' '+x.status);
+  const x=await real(f+'?v=d524b1b04c');if(!x.ok)throw new Error(f+' '+x.status);
   const rd=x.body.getReader();
   const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
   // czesc serwerow sama rozpakowuje .gz
@@ -124,7 +137,7 @@ window.fetch=async(r,o)=>{
   if(!files[u])return real(r,o);
   const b=ready[u];return new Response(b,{status:200,headers:{'Content-Type':u.endsWith('wasm')?'application/wasm':'application/octet-stream','Content-Length':String(b.size)}});
 };
-const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 22079452, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
+const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 22082704, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{hop.lay();let n=0;const w=setInterval(()=>{if(hop.done||++n>150){clearInterval(w);$('l').remove();$('canvas').focus()}},100)},fail);
 const wake=()=>{try{navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}};
 document.addEventListener('pointerdown',wake,{once:true});document.addEventListener('visibilitychange',()=>document.hidden||wake());
 (async()=>{
@@ -139,7 +152,7 @@ document.addEventListener('pointerdown',wake,{once:true});document.addEventListe
     hop.nick=nk.value.trim();try{localStorage.setItem('hop_nick',hop.nick)}catch(e){}nk.blur();$('n').style.display='none';
     $('g').style.display='none';st.style.display='';st.textContent='Uruchamiam…';
     const s=hop.sensors();      // zgoda na czujniki musi wyjsc prosto z klikniecia (iPhone)
-    try{const d=document.documentElement;await (d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):0);await screen.orientation.lock('landscape')}catch(e){}
+    try{const d=document.documentElement;await (d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):0);await screen.orientation.lock(hop.side<0?'landscape-secondary':'landscape-primary')}catch(e){}
     await s;run();
   };
 })().catch(fail);
