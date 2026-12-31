@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Hop na Pakę!</title>
+<meta name="description" content="Dogoń lawetę, wskocz na pakę i utrzymaj się 5 sekund. Gra 3D dla znajomych na komputer i telefon.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta property="og:title" content="Hop na Pakę!">
+<meta property="og:description" content="Dogoń lawetę, wskocz na pakę i utrzymaj się 5 sekund. Grasz ze znajomymi na komputerze i telefonie.">
+<meta property="og:image" content="okladka.jpg">
+<meta name="theme-color" content="#0d1250">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hop na Pakę">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikona.png">
+<link rel="apple-touch-icon" href="ikona.png">
+<style>
+@font-face{font-family:K;src:url(kanit.woff2);font-weight:900;font-style:italic;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d1250;color:#fff;overflow:hidden;font:600 17px/1.5 system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none;touch-action:none}
+#l{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0d1250;text-align:center;padding:20px}
+h1{margin:0;font:italic 900 clamp(44px,min(12vw,20vh),130px)/.92 K,system-ui,sans-serif;transform:rotate(-5deg)}
+h1 b{color:#c4ff00;display:block}
+#p{width:min(420px,78vw);height:18px;background:#2a3390;transform:skewX(-16deg)}#p i{display:block;height:100%;width:0;background:#c4ff00}
+p{margin:0;max-width:46ch}
+#g{display:none;border:3px solid #fff;background:#c4ff00;color:#0d1250;font:italic 900 34px/1 K,system-ui,sans-serif;padding:18px 54px;transform:skewX(-10deg);cursor:pointer}
+#g:active{background:#fff}
+#r{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;background:#0d1250;text-align:center;padding:24px;font:italic 900 28px/1.2 K,system-ui,sans-serif;z-index:5}
+#r i{width:64px;height:112px;border:6px solid #c4ff00;border-radius:12px;animation:o 2.4s ease-in-out infinite}
+@keyframes o{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){#r i{animation:none;transform:rotate(-90deg)}}
+@media (orientation:portrait){.tel #r{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Ta przeglądarka nie obsługuje elementu canvas.</canvas>
+<div id="l"><h1>HOP NA <b>PAKĘ!</b></h1><div id="p"><i></i></div><p id="s">Wczytuję grę: 0%</p><button id="g">GRAJ</button><p id="h"></p></div>
+<div id="r"><i></i>Obróć telefon poziomo</div>
+<script>
+// Most miedzy strona a gra: rodzaj urzadzenia, przechyl telefonu, udostepnianie.
+window.hop=(()=>{
+  const ua=navigator.userAgent,ipad=/Mac/.test(ua)&&navigator.maxTouchPoints>1;
+  const h={mobile:/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||ipad||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches),
+    steer:0,sensor:false,pad:0};
+  const R=Math.PI/180,ang=()=>screen.orientation?screen.orientation.angle:(window.orientation||0);
+  function tilt(e){
+    if(e.beta===null||e.gamma===null)return;
+    const b=e.beta*R,g=e.gamma*R;
+    // kierunek "w dol" w osiach telefonu, potem jego skladowa wzdluz prawej strony ekranu
+    const x=Math.cos(b)*Math.sin(g),y=-Math.sin(b);
+    const a=((ang()%360)+360)%360,v=a===90?-y:a===270?y:a===180?-x:x;
+    const s=Math.asin(Math.max(-1,Math.min(1,v)));
+    h.steer=h.sensor?h.steer+(s-h.steer)*.5:s;h.sensor=true;
+  }
+  h.sensors=async()=>{
+    try{const D=window.DeviceOrientationEvent;if(!D)return;
+      if(typeof D.requestPermission==='function'&&await D.requestPermission()!=='granted')return;
+      addEventListener('deviceorientation',tilt)}catch(e){}
+  };
+  h.share=u=>{
+    const d={title:'Hop na Pakę!',text:'Wbijaj do mojego pokoju w Hop na Pakę!',url:u};
+    if(navigator.share)navigator.share(d).catch(()=>{});
+    else if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>alert('Link skopiowany'),()=>prompt('Skopiuj link',u));
+    else prompt('Skopiuj link',u);
+  };
+  const m=()=>{const p=document.createElement('div');p.style.cssText='position:fixed;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';document.body.append(p);const c=getComputedStyle(p);h.pad=Math.max(parseFloat(c.paddingLeft)||0,parseFloat(c.paddingRight)||0)/innerWidth;p.remove()};
+  addEventListener('resize',m);addEventListener('load',m);
+  if(h.mobile)document.documentElement.classList.add('tel');
+  return h})();
+</script>
+<script>
+// Karta w tle: przegladarka zatrzymuje rysowanie, a z nim cala gre i pokoj. Zegar w osobnym watku ja podtrzymuje.
+(()=>{
+  const real=window.requestAnimationFrame.bind(window),q=new Map();let n=1,w=null;
+  const flush=()=>{const l=[...q];q.clear();for(const [,c] of l)c.f(performance.now())};
+  window.requestAnimationFrame=f=>{const i=n++,c={f};q.set(i,c);real(t=>{if(q.get(i)===c){q.delete(i);f(t)}});return i};
+  window.cancelAnimationFrame=i=>q.delete(i);
+  const sync=()=>{
+    if(document.hidden&&!w){try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'])));w.onmessage=()=>document.hidden&&flush()}catch(e){}}
+    else if(!document.hidden&&w){w.terminate();w=null}
+  };
+  document.addEventListener('visibilitychange',sync);sync();
+})();
+</script>
+<script src="index.js"></script>
+<script>
+{
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23138888,$=i=>document.getElementById(i);
+const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
+const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
+$('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
+// Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
+const load=async(k,f)=>{
+  const x=await real(f+'?v=c90994eefe');if(!x.ok)throw new Error(f+' '+x.status);
+  const rd=x.body.getReader();
+  const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
+  // czesc serwerow sama rozpakowuje .gz
+  const b=new Uint8Array(await new Response(s).arrayBuffer());
+  const raw=b[0]===31&&b[1]===139?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).blob():new Blob([b]);
+  ready[k]=raw;
+};
+window.fetch=async(r,o)=>{
+  const u=(typeof r==='string'?r:r.url).split('?')[0].split('/').pop();
+  if(!files[u])return real(r,o);
+  const b=ready[u];return new Response(b,{status:200,headers:{'Content-Type':u.endsWith('wasm')?'application/wasm':'application/octet-stream','Content-Length':String(b.size)}});
+};
+const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 16261932, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
+(async()=>{
+  const miss=Engine.getMissingFeatures({threads:false});
+  if(miss.length)return fail('brakuje: '+miss.join(', '));
+  if(!window.DecompressionStream)return fail('zaktualizuj przeglądarkę');
+  await Promise.all(Object.entries(files).map(([k,f])=>load(k,f)));
+  bar.style.width='100%';
+  if(!hop.mobile){st.textContent='Uruchamiam…';return run()}
+  st.style.display='none';$('g').style.display='block';
+  $('g').onclick=async()=>{
+    $('g').style.display='none';st.style.display='';st.textContent='Uruchamiam…';
+    const s=hop.sensors();      // zgoda na czujniki musi wyjsc prosto z klikniecia (iPhone)
+    try{const d=document.documentElement;await (d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):0);await screen.orientation.lock('landscape')}catch(e){}
+    await s;run();
+    try{const w=()=>navigator.wakeLock.request('screen').catch(()=>{});w();document.addEventListener('visibilitychange',()=>document.hidden||w())}catch(e){}
+  };
+})().catch(fail);
+}
+</script>
+</body>
+</html>
