@@ -88,13 +88,13 @@ window.hop=(()=>{
 <script src="index.js"></script>
 <script>
 {
-const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23138888,$=i=>document.getElementById(i);
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23139280,$=i=>document.getElementById(i);
 const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
 const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
 $('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
 // Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
 const load=async(k,f)=>{
-  const x=await real(f+'?v=c90994eefe');if(!x.ok)throw new Error(f+' '+x.status);
+  const x=await real(f+'?v=d90d852164');if(!x.ok)throw new Error(f+' '+x.status);
   const rd=x.body.getReader();
   const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
   // czesc serwerow sama rozpakowuje .gz
@@ -107,7 +107,7 @@ window.fetch=async(r,o)=>{
   if(!files[u])return real(r,o);
   const b=ready[u];return new Response(b,{status:200,headers:{'Content-Type':u.endsWith('wasm')?'application/wasm':'application/octet-stream','Content-Length':String(b.size)}});
 };
-const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 16261932, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
+const run=()=>new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 16262332, "index.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}).startGame({onProgress(){}}).then(()=>{$('l').remove();$('canvas').focus()},fail);
 (async()=>{
   const miss=Engine.getMissingFeatures({threads:false});
   if(miss.length)return fail('brakuje: '+miss.join(', '));
