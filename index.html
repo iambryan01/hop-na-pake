@@ -50,7 +50,8 @@ window.hop=(()=>{
   try{h.nick=localStorage.getItem('hop_nick')||''}catch(e){}
   // Ostrosc: ok. 860 pikseli wysokosci obrazu, wiecej telefon nie pokaze, a mniej widac jako pikseloze.
   const dpr=window.devicePixelRatio||1;h.q=1;
-  if(h.mobile)Object.defineProperty(window,'devicePixelRatio',{get:()=>Math.min(dpr,860*h.q/Math.min(innerWidth,innerHeight))});
+  // Laptop: do 1250 pikseli. Pelna rozdzielczosc Retiny kosztuje kilka razy wiecej, a laptop liczy mecz dla wszystkich.
+  Object.defineProperty(window,'devicePixelRatio',{get:()=>Math.min(dpr,(h.mobile?860:1250)*h.q/Math.min(innerWidth,innerHeight))});
   const R=Math.PI/180,ang=()=>(((window.orientation!==undefined?window.orientation:(screen.orientation?screen.orientation.angle:0))%360)+360)%360;
   // Obraz stoi wzgledem telefonu, nie wzgledem systemu: strona i tak moze byc pionowa (blokada obrotu) albo sie obrocic w trakcie skretu.
   // side: 1 = gora telefonu w lewo, -1 = w prawo
@@ -115,16 +116,16 @@ window.hop=(()=>{
   document.addEventListener('visibilitychange',sync);sync();
 })();
 </script>
-<script src="index.js?v=d524b1b04c"></script>
+<script src="index.js?v=04c402c30c"></script>
 <script>
 {
-const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=28711153,$=i=>document.getElementById(i);
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=28711114,$=i=>document.getElementById(i);
 const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
 const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
 $('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
 // Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
 const load=async(k,f)=>{
-  const x=await real(f+'?v=d524b1b04c');if(!x.ok)throw new Error(f+' '+x.status);
+  const x=await real(f+'?v=04c402c30c');if(!x.ok)throw new Error(f+' '+x.status);
   const rd=x.body.getReader();
   const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
   // czesc serwerow sama rozpakowuje .gz
