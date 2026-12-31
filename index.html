@@ -88,13 +88,13 @@ window.hop=(()=>{
 <script src="index.js"></script>
 <script>
 {
-const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23139280,$=i=>document.getElementById(i);
+const files={'index.wasm':'silnik.gz','index.pck':'dane.gz'},total=23139277,$=i=>document.getElementById(i);
 const st=$('s'),bar=document.querySelector('#p i'),real=window.fetch.bind(window),ready={};let got=0;
 const fail=e=>{st.style.display='';st.textContent='Nie udało się uruchomić gry: '+(e&&e.message||e)};
 $('h').textContent=hop.mobile?'Skręcasz, przechylając telefon jak kierownicę. Gaz, hamulec, nitro i skille masz na ekranie.':'Jazda: W S A D lub strzałki. Skill: E, nitro: Shift. Pad też działa.';
 // Pliki sa spakowane, wiec gra pobiera sie ok. dwa razy szybciej.
 const load=async(k,f)=>{
-  const x=await real(f+'?v=d90d852164');if(!x.ok)throw new Error(f+' '+x.status);
+  const x=await real(f+'?v=a5c53eefac');if(!x.ok)throw new Error(f+' '+x.status);
   const rd=x.body.getReader();
   const s=new ReadableStream({async pull(c){const {done,value}=await rd.read();if(done){c.close();return}got+=value.length;const q=Math.min(99,Math.round(got/total*100));bar.style.width=q+'%';st.textContent='Wczytuję grę: '+q+'%';c.enqueue(value)}});
   // czesc serwerow sama rozpakowuje .gz
